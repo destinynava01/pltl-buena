@@ -21,6 +21,7 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
   const [picked, setPicked] = useState([])
   const [useBank, setUseBank] = useState(true)
   const [patterns, setPatterns] = useState(['line'])
+  const [random, setRandom] = useState(false) // each round draws a random pattern (from the picked ones, or any)
   const [players, setPlayers] = useState([])
   const [busy, setBusy] = useState(false)
   const [guide, setGuide] = useState(false)
@@ -79,7 +80,7 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
     setBusy(true)
     setError('')
     try {
-      await bnGame({ action: 'start_game', game_id: session.gameId, host_token: session.hostToken, course_name: courseName, professor_name: professorName, topic_ids: picked, use_bank: useBank, patterns })
+      await bnGame({ action: 'start_game', game_id: session.gameId, host_token: session.hostToken, course_name: courseName, professor_name: professorName, topic_ids: picked, use_bank: useBank, patterns: random ? ['random', ...patterns] : patterns })
       onStart(session)
     } catch (e) {
       setError(e.message)
@@ -88,7 +89,12 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
     }
   }
 
-  const togglePattern = (id) => setPatterns((prev) => (prev.includes(id) ? (prev.length > 1 ? prev.filter((x) => x !== id) : prev) : [...prev, id]))
+  // In order, at least one pattern stays picked; with Random, none picked means any pattern
+  const togglePattern = (id) => setPatterns((prev) => (prev.includes(id) ? (prev.length > 1 || random ? prev.filter((x) => x !== id) : prev) : [...prev, id]))
+  const toggleRandom = () => {
+    setRandom(!random)
+    setPatterns(random ? (patterns.length ? patterns : ['line']) : [])
+  }
   const removePlayer = (id) => bnGame({ action: 'remove_player', game_id: session.gameId, host_token: session.hostToken, player_id: id }).then(() => setPlayers((p) => p.filter((x) => x.id !== id))).catch((e) => setError(e.message))
   const joinUrl = session ? `${window.location.origin}/join?code=${session.joinCode}` : ''
   const ready = session && picked.length > 0 && squares >= BOARD_CARDS && players.length > 0
@@ -204,14 +210,22 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
 
               <Panel>
                 <h2 className="font-display text-2xl text-accent">Patterns</h2>
-                <p className="mt-1 text-sm text-muted">Each round uses the next pattern you picked, in order (then it starts over). Any line is the classic.</p>
+                <p className="mt-1 text-sm text-muted">
+                  {random
+                    ? patterns.length >= 2 ? `Each round draws one of your ${patterns.length} picked patterns at random, never the same one twice in a row.` : 'Each round draws any of the patterns at random, never the same one twice in a row. Pick two or more to draw only from those.'
+                    : 'Each round uses the next pattern you picked, in order (then it starts over). Any line is the classic.'}
+                </p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <button type="button" onClick={toggleRandom} className={`flex items-center gap-3 ${chip(random)}`} aria-pressed={random}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center text-3xl" aria-hidden="true">🎲</span>
+                    <span><span className="block">Random</span><span className="block text-xs font-normal text-muted">A surprise pattern every round</span></span>
+                  </button>
                   {PATTERNS.map((p) => {
-                    const at = patterns.indexOf(p.id)
+                    const at = random ? (patterns.includes(p.id) ? -2 : -1) : patterns.indexOf(p.id)
                     return (
-                      <button key={p.id} type="button" onClick={() => togglePattern(p.id)} className={`flex items-center gap-3 ${chip(at >= 0)}`} aria-pressed={at >= 0}>
+                      <button key={p.id} type="button" onClick={() => togglePattern(p.id)} className={`flex items-center gap-3 ${chip(at !== -1)}`} aria-pressed={at !== -1}>
                         <PatternPicture cells={p.show} className="h-10 w-10 shrink-0" />
-                        <span><span className="block">{at >= 0 ? `${at + 1}. ` : ''}{p.name}</span><span className="block text-xs font-normal text-muted">{p.what}</span></span>
+                        <span><span className="block">{at >= 0 ? `${at + 1}. ` : at === -2 ? '🎲 ' : ''}{p.name}</span><span className="block text-xs font-normal text-muted">{p.what}</span></span>
                       </button>
                     )
                   })}

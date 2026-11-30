@@ -58,7 +58,7 @@ export const SLIDES = [
   },
   {
     title: 'Pattern rounds',
-    text: 'Some rounds ask for a special pattern, shown before the first card: four corners, the picture frame, an X, a plus, the center square, a postage stamp, an L, or the whole board. After every round, the projector shows each card that was called with its answer.',
+    text: 'Some rounds ask for a special pattern, shown before the first card: four corners, the picture frame, an X, a plus, the center square, a postage stamp, an L, or the whole board. On Random, nobody knows the pattern until the round starts. After every round, the projector shows each card that was called with its answer.',
     art: (
       <div className="grid grid-cols-3 gap-3">
         {PATTERNS.slice(1, 7).map((p) => (
