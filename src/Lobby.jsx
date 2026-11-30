@@ -15,6 +15,7 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
   const [catalog, setCatalog] = useState(null)
   const [catalogError, setCatalogError] = useState('')
   const [catalogTry, setCatalogTry] = useState(0)
+  const [subjectName, setSubjectName] = useState('')
   const [courseName, setCourseName] = useState('')
   const [professorName, setProfessorName] = useState('')
   const [picked, setPicked] = useState([])
@@ -152,10 +153,14 @@ export default function Lobby({ onStart, onOpenGame, hasGame, resume, onCloseGam
                 {!catalog && !catalogError && <p className="mt-2 text-muted">Loading the chapters…</p>}
                 {catalog && (
                   <div className="mt-3 space-y-3">
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <select value={courseName} onChange={(e) => { setCourseName(e.target.value); setProfessorName(''); setPicked([]) }} className="rounded-2xl border-2 border-line bg-panel px-3 py-2 font-semibold" aria-label="Course">
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <select value={subjectName} onChange={(e) => { setSubjectName(e.target.value); setCourseName(''); setProfessorName(''); setPicked([]) }} className="rounded-2xl border-2 border-line bg-panel px-3 py-2 font-semibold" aria-label="Subject">
+                        <option value="">Choose a subject…</option>
+                        {[...new Set(catalog.map((c) => c.subject_name))].map((name) => <option key={name} value={name}>{name}</option>)}
+                      </select>
+                      <select value={courseName} disabled={!subjectName} onChange={(e) => { setCourseName(e.target.value); setProfessorName(''); setPicked([]) }} className="rounded-2xl border-2 border-line bg-panel px-3 py-2 font-semibold disabled:opacity-50" aria-label="Course">
                         <option value="">Choose a course…</option>
-                        {catalog.map((c) => <option key={c.course_name} value={c.course_name}>{c.course_name}</option>)}
+                        {catalog.filter((c) => c.subject_name === subjectName).map((c) => <option key={c.course_name} value={c.course_name}>{c.course_name}</option>)}
                       </select>
                       <select value={professorName} onChange={(e) => { setProfessorName(e.target.value); setPicked([]) }} disabled={!course} className="rounded-2xl border-2 border-line bg-panel px-3 py-2 font-semibold disabled:opacity-50" aria-label="Professor">
                         <option value="">Choose a professor…</option>

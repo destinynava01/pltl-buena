@@ -11,6 +11,7 @@ const blank = () => ({ kind: 'word', face_text: '', image_path: null, clues: [''
 export default function CardSubmit() {
   const [places, setPlaces] = useState(null)
   const [max, setMax] = useState(30)
+  const [subjectName, setSubjectName] = useState('')
   const [courseName, setCourseName] = useState('')
   const [professorName, setProfessorName] = useState('')
   const [topicId, setTopicId] = useState('')
@@ -92,10 +93,14 @@ export default function CardSubmit() {
           <Label>Where it goes</Label>
           {!places && !error && <p className="mt-2 text-muted">Loading the chapters…</p>}
           {places && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <select value={courseName} onChange={(e) => { setCourseName(e.target.value); setProfessorName(''); setTopicId('') }} className={input} aria-label="Course">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <select value={subjectName} onChange={(e) => { setSubjectName(e.target.value); setCourseName(''); setProfessorName(''); setTopicId('') }} className={input} aria-label="Subject">
+                <option value="">Subject…</option>
+                {[...new Set(places.map((c) => c.subject_name))].map((name) => <option key={name}>{name}</option>)}
+              </select>
+              <select value={courseName} disabled={!subjectName} onChange={(e) => { setCourseName(e.target.value); setProfessorName(''); setTopicId('') }} className={`${input} disabled:opacity-50`} aria-label="Course">
                 <option value="">Course…</option>
-                {places.map((c) => <option key={c.course_name}>{c.course_name}</option>)}
+                {places.filter((c) => c.subject_name === subjectName).map((c) => <option key={c.course_name}>{c.course_name}</option>)}
               </select>
               <select value={professorName} onChange={(e) => { setProfessorName(e.target.value); setTopicId('') }} disabled={!course} className={`${input} disabled:opacity-50`} aria-label="Professor">
                 <option value="">Professor…</option>

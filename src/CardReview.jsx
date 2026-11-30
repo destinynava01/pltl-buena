@@ -216,23 +216,25 @@ function CardRow({ card: c, places, act }) {
 function BoardCompleteness() {
   const [courses, setCourses] = useState(null)
   const [error, setError] = useState('')
-  const [filters, setFilters] = useState({ course: '', professor: '', status: 'all', search: '' })
+  const [filters, setFilters] = useState({ subject: '', course: '', professor: '', status: 'all', search: '' })
   const [open, setOpen] = useState(null) // the chapter whose squares are showing
   useEffect(() => { bnReview({ action: 'boards' }).then((d) => setCourses(d.courses)).catch((e) => setError(e.message)) }, [])
 
-  const chapters = (courses ?? []).flatMap((c) => c.professors.flatMap((p) => p.topics.map((t) => ({ ...t, course: c.course_name, professor: p.professor_name }))))
+  const chapters = (courses ?? []).flatMap((c) => c.professors.flatMap((p) => p.topics.map((t) => ({ ...t, subject: c.subject_name, course: c.course_name, professor: p.professor_name }))))
+  const subjects = [...new Set((courses ?? []).map((c) => c.subject_name))]
+  const subjectCourses = (courses ?? []).filter((c) => !filters.subject || c.subject_name === filters.subject)
   const full = chapters.filter((t) => t.squares.length >= BOARD_CARDS).length
-  const professors = [...new Set((courses ?? []).filter((c) => !filters.course || c.course_name === filters.course).flatMap((c) => c.professors.map((p) => p.professor_name)))].sort()
+  const professors = [...new Set(subjectCourses.filter((c) => !filters.course || c.course_name === filters.course).flatMap((c) => c.professors.map((p) => p.professor_name)))].sort()
   const search = filters.search.trim().toLowerCase()
   const shown = chapters.filter((t) =>
-    (!filters.course || t.course === filters.course) && (!filters.professor || t.professor === filters.professor) &&
+    (!filters.subject || t.subject === filters.subject) && (!filters.course || t.course === filters.course) && (!filters.professor || t.professor === filters.professor) &&
     (filters.status === 'all' || (filters.status === 'full') === (t.squares.length >= BOARD_CARDS)) &&
     (!search || t.topic_name.toLowerCase().includes(search) || t.squares.some((s) => s.face.toLowerCase().includes(search))))
   const groups = []
   for (const t of shown) {
     const key = `${t.course} › ${t.professor}`
     let g = groups.find((x) => x.key === key)
-    if (!g) groups.push((g = { key, chapters: [] }))
+    if (!g) groups.push((g = { key, subject: t.subject, chapters: [] }))
     g.chapters.push(t)
   }
 
@@ -244,10 +246,14 @@ function BoardCompleteness() {
       </summary>
       <div className="space-y-4 px-5 pb-5">
         {error && <p className="font-bold text-bad">{error}</p>}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <select className={select} aria-label="Subject" value={filters.subject} onChange={(e) => setFilters((f) => ({ ...f, subject: e.target.value, course: '', professor: '' }))}>
+            <option value="">All subjects</option>
+            {subjects.map((name) => <option key={name}>{name}</option>)}
+          </select>
           <select className={select} aria-label="Course" value={filters.course} onChange={(e) => setFilters((f) => ({ ...f, course: e.target.value, professor: '' }))}>
             <option value="">All courses</option>
-            {(courses ?? []).map((c) => <option key={c.course_name}>{c.course_name}</option>)}
+            {subjectCourses.map((c) => <option key={c.course_name}>{c.course_name}</option>)}
           </select>
           <select className={select} aria-label="Professor" value={filters.professor} onChange={(e) => setFilters((f) => ({ ...f, professor: e.target.value }))}>
             <option value="">All professors</option>
@@ -265,8 +271,9 @@ function BoardCompleteness() {
           each answer once. A game can mix chapters, so a short chapter still plays alongside others. Open a chapter to see every square and keep any bank answer out of ¡Buena!.
         </p>
         {courses && groups.length === 0 && <p className="text-center text-sm text-muted">No chapters match these filters.</p>}
-        {groups.map((g) => (
+        {groups.map((g, i) => (
           <section key={g.key}>
+            {g.subject !== groups[i - 1]?.subject && <h2 className="mb-2 mt-6 border-b-2 border-line pb-1 font-display text-2xl text-accent first:mt-0">{g.subject}</h2>}
             <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-teal">{g.key}</h3>
             <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {g.chapters.map((t) => <ChapterBoard key={t.id} chapter={t} open={open === t.id} onOpen={() => setOpen(open === t.id ? null : t.id)} />)}
@@ -436,7 +443,7 @@ function OptOut({ question, games, onChange }) {
 function CardBank() {
   const [status, setStatus] = useState('approved')
   const [data, setData] = useState(null)
-  const [pick, setPick] = useState({ course: '', professor: '', topic: '' })
+  const [pick, setPick] = useState({ subject: '', course: '', professor: '', topic: '' })
   const [loadError, setLoadError] = useState('')
   const load = useCallback(() => bnReview({ action: 'list', status }).then(setData).catch((e) => setLoadError(e.message)), [status])
   useEffect(() => { load() }, [load])
@@ -448,14 +455,19 @@ function CardBank() {
   const topics = professors.find((p) => p.professor_name === pick.professor)?.topics ?? []
   const topicName = topics.find((t) => t.id === pick.topic)?.topic_name
   const cards = (data?.cards ?? []).filter((c) =>
+    (!pick.subject || places.find((p) => p.course_name === c.course_name)?.subject_name === pick.subject) &&
     (!pick.course || c.course_name === pick.course) && (!pick.professor || c.professor_name === pick.professor) && (!pick.topic || c.topic_id === pick.topic))
 
   return (
     <div className="space-y-4">
-      <Panel className="grid gap-2 !p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <select className={select} aria-label="Course" value={pick.course} onChange={(e) => setPick({ course: e.target.value, professor: '', topic: '' })}>
+      <Panel className="grid gap-2 !p-4 sm:grid-cols-3 lg:grid-cols-5">
+        <select className={select} aria-label="Subject" value={pick.subject} onChange={(e) => setPick({ subject: e.target.value, course: '', professor: '', topic: '' })}>
+          <option value="">All subjects</option>
+          {[...new Set(places.map((c) => c.subject_name))].map((name) => <option key={name}>{name}</option>)}
+        </select>
+        <select className={select} aria-label="Course" value={pick.course} onChange={(e) => setPick((p) => ({ ...p, course: e.target.value, professor: '', topic: '' }))}>
           <option value="">All courses</option>
-          {places.map((c) => <option key={c.course_name}>{c.course_name}</option>)}
+          {places.filter((c) => !pick.subject || c.subject_name === pick.subject).map((c) => <option key={c.course_name}>{c.course_name}</option>)}
         </select>
         <select className={select} aria-label="Professor" disabled={!pick.course} value={pick.professor} onChange={(e) => setPick((p) => ({ ...p, professor: e.target.value, topic: '' }))}>
           <option value="">All professors</option>
